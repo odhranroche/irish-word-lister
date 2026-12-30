@@ -53,6 +53,7 @@
   /* Icons, drawn in the site's line style and used as masks so they take the text colour */
   --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --i-split: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8h4l5-4.5M6 8l5 4.5M8.5 3H12v3.5M8.5 13H12V9.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --i-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5l4 4 4-4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --i-undo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5H10a3.25 3.25 0 010 6.5H6.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M7 3.5l-3 3 3 3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -86,6 +87,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   font-family: var(--f-display); font-size: var(--t-sm); text-decoration: none;
 }
 .skip-link:focus { top: var(--s-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Layout ---------- */
 .wrap { max-width: var(--wrap); margin-inline: auto; display: flex; flex-direction: column; }
@@ -93,8 +95,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .page-head h1 { font-size: var(--t-title); line-height: 1.08; letter-spacing: -0.03em; }
 .page-head .lede { font-size: var(--t-lg); line-height: 1.55; color: var(--ink-soft); text-wrap: pretty; }
 .panel { display: flex; flex-direction: column; gap: var(--s-5); padding-block: var(--s-6) var(--s-7); border-top: 1px solid var(--rule); min-width: 0; }
+.panel:focus { outline: none; }        /* focused by script when a step opens */
 .row { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); align-items: center; }
 footer { border-top: 1px solid var(--rule); padding-block: var(--s-3) var(--s-6); font-size: var(--t-xs); color: var(--ink-soft); }
+footer a { color: inherit; }
 
 /* ---------- Progress: three steps, the current one underlined by hand ---------- */
 ol.steps { list-style: none; margin: 0 0 var(--s-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); }
@@ -244,15 +248,15 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; flex: none; transform:
 }
 .choice.small .note { font-family: var(--f-body); font-weight: 400; margin: 0; }
 .why { grid-column: 1 / -1; font-size: var(--t-sm); color: var(--ink-soft); }
-.nav { display: flex; justify-content: space-between; gap: var(--s-3); }
+.nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-3); }
 .finish { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); padding-block: var(--s-4); }
-@media (max-width: 560px) { .choices { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .choices { grid-template-columns: minmax(0, 1fr); } .nav { gap: var(--s-2); } .nav .btn { padding: 0 var(--s-4); } }
 
 /* ---------- Step 3 ---------- */
 .headline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-4); }
 .headline b { font: 600 var(--t-xl)/1.15 var(--f-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .headline span { font-variant-numeric: tabular-nums; }
-.actions { position: relative; display: flex; align-items: center; gap: var(--s-4); }
+.actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
 details.more > summary { list-style: none; }
 details.more > summary::-webkit-details-marker { display: none; }
 .more .menu {
@@ -292,6 +296,11 @@ input[type="search"] {
   -webkit-mask: var(--i-x) center / contain no-repeat; mask: var(--i-x) center / contain no-repeat;
 }
 .hlist .m button.undo::before { -webkit-mask-image: var(--i-undo); mask-image: var(--i-undo); width: 16px; height: 16px; }
+.hlist .m button.split::before { -webkit-mask-image: var(--i-split); mask-image: var(--i-split); width: 16px; height: 16px; }
+.ico-split {
+  display: inline-block; width: 14px; height: 14px; vertical-align: -2px; background: currentColor;
+  -webkit-mask: var(--i-split) center / contain no-repeat; mask: var(--i-split) center / contain no-repeat;
+}
 .hlist .m button:hover { background: var(--leaf-tint); color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -304,7 +313,7 @@ input[type="search"] {
 <div class="wrap">
   <header class="page-head">
     <h1>Glantóir Focal</h1>
-    <p class="lede">Collect the unique words from an Irish-language document. Mutations, plurals, verb endings and other grammatical forms are merged into one dictionary headword, and names and English words are left out, so you get a clean list of words to learn.</p>
+    <p class="lede" id="lede">Collect the unique words from an Irish-language document. Mutations, plurals, verb endings and other grammatical forms are merged into one dictionary headword, and names and English words are left out, so you get a clean list of words to learn.</p>
   </header>
 
   <main id="main">
@@ -315,9 +324,12 @@ input[type="search"] {
     </ol>
 
     <!-- Step 1 -->
-    <section class="panel" id="p1" aria-label="Add text">
+    <section class="panel" id="p1" tabindex="-1" aria-label="Add text">
       <div class="drop" id="drop">
-        <label class="btn"><input type="file" id="file" accept=".txt,.csv,.tsv,.md,text/plain">Open a text file</label>
+        <div class="row">
+          <label class="btn"><input type="file" id="file" accept=".txt,.csv,.tsv,.md,text/plain">Open a text file</label>
+          <button class="link" id="clear" hidden>Start again</button>
+        </div>
         <textarea id="input" spellcheck="false" aria-label="Irish text" placeholder="Or drop a file here, or paste any Irish text"></textarea>
       </div>
       <div class="found" id="found" hidden></div>
@@ -346,50 +358,56 @@ input[type="search"] {
       <div class="row">
         <button class="btn primary big" id="run" disabled><span class="spin" aria-hidden="true" hidden></span><span id="run-t">Remove duplicates</span></button>
         <span class="msg" id="status" role="status">Loading dictionary…</span>
+        <button class="link" id="undo" hidden>Undo</button>
       </div>
     </section>
 
     <!-- Step 2 -->
-    <section class="panel" id="p2" aria-labelledby="p2-h" hidden>
+    <section class="panel" id="p2" tabindex="-1" aria-labelledby="p2-h" hidden>
       <div class="pairhead">
         <h2 id="p2-h">Same word?</h2>
         <span class="muted" id="p2-count"></span>
+        <span class="sr-only" id="p2-live" role="status"></span>
       </div>
       <div class="bar"><i id="p2-fill"></i></div>
       <div id="stage"></div>
       <div class="nav">
         <button class="btn" id="k-prev" title="Previous pair (←)">‹ Previous</button>
+        <button class="link" id="skip" title="Pairs you haven’t checked stay separate">Skip to results</button>
         <button class="btn primary" id="k-next" title="Next pair (→)">Next ›</button>
       </div>
     </section>
 
     <!-- Step 3 -->
-    <section class="panel" id="p3" aria-label="Results" hidden>
+    <section class="panel" id="p3" tabindex="-1" aria-label="Results" hidden>
       <div class="headline">
         <div><b id="r-out"></b> <span id="r-from" class="muted"></span></div>
         <div class="actions">
           <button class="btn primary big" id="dl-txt">Download word list</button>
+          <button class="link" id="again">Start again</button>
           <details class="more">
             <summary class="link">More</summary>
             <div class="menu">
               <button class="link" id="copy">Copy word list</button>
+              <button class="link" id="dl-details">Download list with details (CSV)</button>
               <button class="link" id="dl-csv">Download full report (CSV)</button>
             </div>
           </details>
         </div>
       </div>
       <span class="msg" id="dl-msg"></span>
-      <div class="col"><h3><span id="out-h">Cleaned list</span> <span class="key">* not in your text</span></h3><div class="hlist" id="out-list" lang="ga"></div></div>
+      <div class="col"><h3><span id="out-h">Cleaned list</span> <span class="key">* this form isn’t in your text</span></h3><div class="hlist" id="out-list" lang="ga"></div><p class="msg" id="short-note" hidden></p></div>
       <div class="col"><h3><span id="in-h">Your words</span> <span class="key"><s>crossed out</s> = merged or removed</span></h3><div class="hlist" id="in-list" lang="ga"></div></div>
       <div class="col">
-        <div class="colhead"><h3 id="rm-h">Merged</h3><input type="search" id="q" placeholder="Search" aria-label="Search merged words"></div>
+        <div class="colhead"><h3><span id="rm-h">Merged</span> <span class="key"><i class="ico-split"></i> = keep separate</span></h3><input type="search" id="q" placeholder="Search" aria-label="Search merged words"></div>
         <div class="hlist wide" id="rm-list" lang="ga"></div>
       </div>
+      <div class="col" id="sep-box" hidden><h3 id="sep-h">Kept separate</h3><div class="hlist wide short" id="sep-list" lang="ga"></div></div>
       <div class="col" id="ex-box" hidden><h3 id="ex-h">Removed</h3><div class="hlist wide short" id="ex-list" lang="ga"></div></div>
     </section>
   </main>
 
-  <footer>Rules: An Caighdeán Oifigiúil (2017). Dictionary: BuNaMo © Foras na Gaeilge (ODbL). Runs entirely in your browser.</footer>
+  <footer>Rules: An Caighdeán Oifigiúil (2017). Dictionary: BuNaMo © Foras na Gaeilge (ODbL). English words: from <a href="https://github.com/rspeer/wordfreq" rel="noreferrer">wordfreq</a> by Robyn Speer (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer license">CC BY-SA 4.0</a>). Runs entirely in your browser.</footer>
 </div>
 
 

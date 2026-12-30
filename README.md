@@ -9,14 +9,16 @@ python3 build.py                 # -> dist/index.html, the only file to publish 
 python3 tests/test_app.py        # browser tests; needs: pip install playwright && playwright install chromium
 ```
 
-The build is reproducible: the same sources always give byte-identical files.
+On Windows, use `python` instead of `python3`.
+
+The build is reproducible: the same sources give byte-identical files on every system.
 
 - `dist/index.html` is the whole app in one complete HTML document, and the only file to publish: upload it to a web server as it is, or open it in any browser with no internet needed. Each build replaces it and clears out any other files in `dist/`. It starts with a UTF-8 byte-order mark so fadas display correctly whatever charset the server sends.
 - `python3 build.py --artifact` also writes `artifact/glantoir.html`: the same page without the `<html>`/`<head>` wrapper, for publishing as a claude.ai artifact, which adds its own. Not for a website.
 
 ## Design
 
-The page follows the Odhrán Roche style guide (odhranroche.com): paper and ink colours, green only for things you can act on, Lexend for headings and controls, Atkinson Hyperlegible for text, hairlines instead of cards, one filled button per screen, sentence case, and a blue focus outline. The two words compared in step 2 are the page's one bold element. Light theme only, written as tokens at the top of `src/index.html`.
+The page follows the Odhrán Roche style guide (odhranroche.com): paper and ink colours, green only for things you can act on, Lexend for headings and controls, Atkinson Hyperlegible for text, hairlines instead of cards, one filled button per screen, sentence case, and a blue focus outline. The two words compared in step 2 are the page's one bold element. Light theme only, written as tokens at the top of `src/page.html`.
 
 ## Files
 
@@ -31,8 +33,8 @@ The page follows the Odhrán Roche style guide (odhranroche.com): paper and ink 
 | `data/english_top.txt` | The 10,000 most frequent English words, one per line. |
 | `scripts/build_index.py` | Rebuilds `data/bunamo_index.txt` from a BuNaMo checkout (https://github.com/michmech/BuNaMo). |
 | `scripts/make_english.py` | Rebuilds `data/english_top.txt` from wordfreq's `small_en.msgpack.gz`. |
-| `tests/test_app.py` | Rule, English, name, saved-choice, CSV, offline and fallback tests, plus snapshot counts for the two fixture texts. |
-| `tests/fixtures/` | Sample texts: Cúrsaí Oibre and An Teaghlach. |
+| `tests/test_app.py` | Rule, English, name, saved-choice, CSV, offline and fallback tests, plus a table of common words with their headwords, a check that no dictionary headword is replaced by another word, and the full expected lists for the two fixture texts. |
+| `tests/fixtures/` | Sample texts, Cúrsaí Oibre and An Teaghlach, and their expected lists. When a rule change moves a list on purpose, check the words that changed and run `tests/test_app.py --update`. |
 
 ## Security
 
@@ -87,11 +89,14 @@ Each word goes through these steps in order, and the first one that applies wins
    - When a spelling has several readings:
      - A noun reading beats a derived adjective in -ach, -each, -úil, -mhar (*aibhneacha* → *abhainn*), and beats a verbal adjective of a verb not in the list (*tíortha* → *tír*).
      - Of several verbs, second-conjugation endings prefer the -igh verb (*chabhróidh* → *cabhraigh*, *díreofar* → *dírigh*). *chuig* is preferred over *chun*.
+     - A plural in -í beats the present subjunctive of a verb in -igh (*tuairiscí* → *tuairisc*, not *tuairiscigh*) and a word in -ach made from the same noun (*siopaí* → *siopa*, not *siopach*).
      - If exactly one of the readings is in the list, the list decides.
+     - A verbal adjective that is also the genitive of its verbal noun goes to the verb (*bunaithe* → *bunaigh*, not *bunú*), unless the text has the verbal noun itself. A genitive such as *ócáidí ceiliúrtha* is then read as the adjective too.
+     - Otherwise only the mutation is removed (*pháirtithe* → *páirtithe*). If the word can be a plural of a noun, step 2 asks about it, even when that noun isn't in the text (*éisc*: *iasc* or *éasc*).
    - A word that is a headword itself merges only:
-     - as a noun case form, when its own entry is only an adjective (*leabhair* → *leabhar*);
+     - as a noun case form, for the few words where that is much more common than the headword (*leabhair* → *leabhar*, *spéartha* → *spéir*, *foirmlí* → *foirmle*). Other headwords stay (*cinnte* is not merged into *cinneadh*, nor *léine* into *léi*); if the other word is in the list, the pair is asked about in step 2;
      - as a prepositional pronoun, with that option on;
-     - as a verbal noun or adjective, into a verb that is in the list, or any verb with "Verbal nouns, even without the verb" on.
+     - as a verbal noun or adjective, into a verb that is in the text in any form (*glacadh* → *glac*, when the text has *ghlac* or *glacfaidh*), or any verb with "Verbal nouns, even without the verb" on.
        - Verbal nouns entered as nouns (*briseadh*, *múineadh*) always qualify.
        - Adjective entries (*cinnte*, *déanta*) qualify only if the verb's spelling is not a form of another noun (*cinn* is a plural of *ceann*).
        - Never for words with a common meaning of their own: roinnt, gairm, cinnte, saoire, éigin, bheith, tuiscint, creideamh…
@@ -111,20 +116,21 @@ Each word goes through these steps in order, and the first one that applies wins
 - Web links and e-mail addresses are removed. Words are runs of letters; numbers and punctuation are dropped.
 - Bracketed letters are read as the base word: *c(h)uid* → *cuid*, *Ceist(eanna)* → *Ceist*.
 - A token after a hyphen with nothing before it (*-áil*, an example ending) is skipped.
-- Words are shown in lower case unless they are names.
+- Words are shown in lower case unless they are names or the dictionary gives them a capital (*Gaeilge*, *Luan*, *Éireannach*). When it has both (*Francach* 'French', *francach* 'rat'), the text decides.
 - **Left out, and listed in step 1 so each can be put back:**
   - **Names**:
     - BuNaMo proper nouns, places and common first names;
-    - multi-word places (*Baile Átha Cliath*, *Béal Feirste*, *Dún na Gall*…);
-    - unknown words only ever written with a capital that is used mid-sentence. A capital after a mutation prefix counts (*hÉireann*, *tSionainn*, *nGaillimh*).
-  - **English** (a setting): words in the top 10,000 English list when no reading of them is Irish, or when they only appear in English sentences. A sentence is English when its English-only words are at least twice its Irish words. So *the* in an English sentence is left out, but *oíche the* keeps *te*. Words with an apostrophe anywhere other than after a first d, b, m or s (*it's*, *Tom's*) are English.
+    - well-known names of several words (*Baile Átha Cliath*, *Droichead Átha*, *Sinn Féin*, *Tuatha Dé Danann*…), from the list `PLACE_PHRASES` in `src/engine.js`;
+    - surnames after *Ó*, *Ní*, *Uí*, *Mac*, *Nic*, *Mhic* or *Mac an* (*Ó Briain*, *Ní Dhónaill*), as many are also ordinary genitives;
+    - words the dictionary doesn't know in any form, only ever written with a capital that is used mid-sentence. A word it does know is kept, also as a plural or genitive (*an tAire Oideachais*): a name kept by mistake is easy to see and remove, a word left out by mistake is not. A capital after a mutation prefix counts (*hÉireann*, *tSionainn*, *nGaillimh*, *mBaile*, *gCorcaigh*).
+  - **English** (a setting): words in the top 10,000 English list when no reading of them is Irish, or when they only appear in English sentences. A sentence is English when its English-only words are at least twice its Irish words. So *the* in an English sentence is left out, but *oíche the* keeps *te*. The two sides of a bilingual list are judged separately (*teach - house*, *teach = house*, *teach (house)*, *teach,house* in a CSV, a tab, or a short line with a comma), so *teach* and *fear* are kept. An English word that is also Irish is kept too when it stands alone on its side (*eagla - fear* keeps *fear*). *Euro* and *cent* count as Irish. Text in quotation marks is judged separately too, and so is a run of words with at least two that can only be English (*At the Hawk's Well* in an Irish sentence). In English text, rarer words that no list has (*playwright*) are left out as well. Words with an apostrophe anywhere other than after a first d, b, m or s (*it's*, *Tom's*) are English.
   - Names written in lower case (*seán*, *gaillimh*) are names when the name lists know them and no reading is an ordinary Irish word.
   - **Acronyms**: all capitals, unknown, five letters or fewer (*TEG*, *QR*).
 - Settings can also leave out 1–2 letter words, or every word whose headword has 1–2 letters (*bíonn* → *bí*).
 
 ## Settings
 
-On by default: plurals and genitives, adjective forms, regular verb forms, verbal nouns (when the verb is in the list), dictionary form as headword, leave out English words.
+On by default: plurals and genitives, adjective forms, regular verb forms, verbal nouns (when the verb is in the text), dictionary form as headword, leave out English words.
 
 Off by default: verbal nouns even without the verb, irregular verb forms, prepositional pronouns, abstract nouns, leave out 1–2 letter words, leave out words with a 1–2 letter headword.
 
@@ -132,28 +138,41 @@ Off by default: verbal nouns even without the verb, irregular verb forms, prepos
 
 In step 2 you click the word to keep (the other merges into it), or choose keep both or keep neither. Keep neither removes both words, and every form merged into them, from the cleaned list. When that is more than the two words, the button says how many (hover for the list), and the *Removed* list shows the extra forms; ↺ brings them all back.
 
-Pairs are compared on keys with mutations stripped and fadas folded:
+*Skip to results* leaves the pairs you haven't checked as separate words.
+
+Two words that are both in the dictionary are different words, however alike (*teach* and *teacht*, *náisiún* and *náisiúnta*), so they are only asked about when the dictionary says one can be a form of the other (*cairde*: plural of *cara*).
+
+Other pairs are compared on keys with mutations stripped and fadas folded:
 
 - **Same key:** fada-only or mutation-only differences.
 - **Irish endings:** plural, genitive, verb, verbal noun and family endings, including slender forms (bád → báid). Scored at least 0.93.
 - **Jaro-Winkler similarity** at or above the sensitivity setting (default 0.92), for words of 5 letters or more.
-- **Dictionary ambiguity:** a form with several readings where one is in the list (*cinn* / *ceann*, *freagraí*).
+- **Dictionary ambiguity:** a form with several readings where one is in the list (*cinn* / *ceann*, *freagraí*), or a plural of more than one noun (*éisc*). When only one of the two words is in the text, the card has just the two words to choose from.
 
 ## Results
 
 Each word in the cleaned list has a ✕ to remove it (and the forms merged into it) as a final manual step. Removed words are listed under *Removed*, where ↺ restores them.
+
+In *Merged*, the split icon keeps a word separate. It is then listed under *Kept separate*, where ↺ merges it again. A merge chosen later in step 2 overrules it.
+
+If the text, a kept word or a setting changes, opening step 2 or 3 works the results out again first.
+
+*Download list with details (CSV)* gives each word with its count in the text (all forms together), part of speech, gender, the forms in the text and an example, most frequent first. Part of speech and gender are empty when the dictionary doesn't have the word, as with most function words.
+
+*Start again* clears the text and the choices, not the settings. *Undo* brings them back until new text is added.
 
 Decisions, removals and kept names are saved in the browser and belong to one document. When the words loaded overlap less than 80% with the previous document, they start clean; small edits to the same text keep them.
 
 ## Robustness
 
 - Pairs are compared only within blocks sharing their first two letters and at most 5 letters apart in length, with a length bound that skips pairs that can't reach the similarity threshold. 10,000 unique words take about 0.5 s and 30,000 about 2 s.
+- The scripts avoid syntax that Safari before 16.4 can't read (such as lookbehind in regular expressions), because one such pattern would stop the whole page from starting. The tests check for it.
 - Browsers without `DecompressionStream` unpack the dictionary with a built-in inflater.
 - CSV cells that start with = + - @ or a tab get a leading ' so spreadsheets read them as text.
 
 ## Checked against ChatGPT (Cúrsaí Oibre, 907 words)
 
-With irregular verbs, prepositional pronouns, verbal nouns without the verb and short headwords on, the result is 907 → 500 words; ChatGPT's list has 494.
+With irregular verbs, prepositional pronouns, verbal nouns without the verb and short headwords on, the result is 907 → 499 words; ChatGPT's list has 494.
 
 The remaining differences are mostly:
 

@@ -61,7 +61,7 @@ def main():
             if old != name and old.endswith('.html'):
                 os.remove(os.path.join(ROOT, folder, old))
         out = os.path.join(ROOT, folder, name)
-        with open(out, 'w', encoding=enc) as f:
+        with open(out, 'w', encoding=enc, newline='\n') as f:     # Windows would write other line endings
             f.write(html)
         print(f'built {os.path.relpath(out, ROOT)} ({len(html.encode()) / 1024:.0f} KB)')
 

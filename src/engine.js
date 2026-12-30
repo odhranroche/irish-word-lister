@@ -16,6 +16,7 @@ function norm(w) {
 
 // =====================================================================  dictionary
 const DICT = { lemmas: [], forms: new Map(), ready: false };
+const CASING = new Map();   // headword in lower case -> its spellings in the dictionary (Gaeilge; Francach and francach)
 // Function words, pronouns, common adverbs and irregular verb forms. BuNaMo has no entries for most of them, so
 // their spellings would otherwise match rare forms of unrelated words (féin ≠ genitive of féan, ba ≠ plural of bó).
 const FUNC = new Set(["a", "ab", "abhaile", "ach", "aduaidh", "ag", "agus", "amach", "amháin", "amárach", "an", "aneas", "aniar", "ann", "anocht", "anoir", "anois", "anseo", "ansin", "anuas", "anuraidh", "aníos", "aon", "ar", "arb", "aréir", "arís", "as", "atá", "ba", "beagnach", "bhfuair", "bhfuil", "bhuel", "bhur", "cad", "caidé", "cathain", "cheana", "chomh", "choíche", "chuig", "chun", "conas", "cá", "cé", "céard", "cén", "cúpla", "dar", "darb", "de", "den", "deo", "dhá", "do", "don", "dtí", "dá", "dár", "ea", "eile", "eisean", "faoi", "faoin", "faoina", "faoinar", "faraor", "fiú", "freisin", "fuair", "féin", "fós", "gach", "gan", "go", "gur", "gurb", "haigh", "hea", "heileo", "i", "iad", "iadsan", "idir", "in", "ina", "inar", "inniu", "inné", "inár", "is", "ise", "isteach", "istigh", "istoíche", "laistigh", "lasmuigh", "le", "leis", "lena", "lenár", "maidir", "mar", "mise", "mo", "muid", "muise", "mura", "murar", "má", "mé", "n'fheadar", "na", "nach", "nuair", "ná", "nár", "nárbh", "ní", "níl", "nílim", "nílimid", "níor", "níorbh", "nó", "puinn", "raibh", "riamh", "roimh", "sa", "san", "seachas", "seisean", "seo", "siad", "siadsan", "siar", "sibh", "sibhse", "sin", "sinn", "sinne", "sise", "siúd", "sna", "soir", "suas", "sula", "sular", "sé", "sí", "síos", "tada", "thall", "thar", "thart", "theas", "thiar", "thoir", "thuaidh", "thuas", "thusa", "thíos", "thú", "trasna", "trí", "tusa", "tá", "táim", "táimid", "tú", "uile", "uilig", "um", "á", "áfach", "ár", "é", "éigin", "éinne", "í", "ó", "ón", "óna"]);
@@ -34,12 +35,24 @@ const PLACES = new Set(['éire', 'éireann', 'éirinn', 'sasana', 'albain', 'fra
   'feirste', 'cliath', 'láirge', 'gall', 'chainnigh', 'mhantáin', 'garman', 'eoghain', 'fhailí', 'árann', 'tuaim', 'doire', 'cabhán']);
 const PLACE_PHRASES = [['baile', 'átha', 'cliath'], ['béal', 'feirste'], ['port', 'láirge'], ['dún', 'na', 'gall'], ['cill', 'chainnigh'],
   ['cill', 'dara'], ['cill', 'mhantáin'], ['loch', 'garman'], ['tiobraid', 'árann'], ['maigh', 'eo'], ['tír', 'eoghain'], ['ard', 'mhacha'],
-  ['uíbh', 'fhailí'], ['ros', 'comáin'], ['dún', 'dealgan'], ['contae', 'an', 'chláir'], ['co', 'an', 'chláir']];
+  ['uíbh', 'fhailí'], ['ros', 'comáin'], ['dún', 'dealgan'], ['contae', 'an', 'chláir'], ['co', 'an', 'chláir'],
+  ['baile', 'átha', 'luain'], ['droichead', 'átha'], ['inis', 'córthaidh'], ['inis', 'eoghain'], ['cionn', 'tsáile'], ['cluain', 'tarbh'],
+  ['cluain', 'meala'], ['caisleán', 'an', 'bharraigh'], ['caisleáin', 'an', 'bharraigh'], ['béal', 'an', 'átha'], ['cill', 'airne'],
+  ['trá', 'lí'], ['port', 'laoise'], ['dún', 'laoghaire'], ['dún', 'garbhán'], ['leitir', 'ceanainn'], ['gaoth', 'dobhair'],
+  ['ceathrú', 'rua'], ['corca', 'dhuibhne'], ['muileann', 'gcearr'], ['corrán', 'tuathail'], ['fear', 'manach'],
+  // parties and names from history and mythology
+  ['sinn', 'féin'], ['fianna', 'fáil'], ['fine', 'gael'], ['tuatha', 'dé', 'danann'], ['brian', 'bóirmhe'], ['cú', 'chulainn']];
 const FIRST_NAMES = new Set(['seán', 'síle', 'máire', 'pádraig', 'siobhán', 'aoife', 'ciarán', 'sinéad', 'pól', 'peadar', 'seosamh', 'liam',
   'niamh', 'orla', 'úna', 'bríd', 'caitlín', 'nóra', 'éamonn', 'séamus', 'tomás', 'micheál', 'muireann', 'sadhbh', 'caoimhe', 'fionn', 'oisín',
   'colm', 'áine', 'ciara', 'sorcha', 'róisín', 'eoin', 'dónall', 'donncha', 'diarmaid', 'gráinne', 'méabh', 'aisling', 'deirdre', 'eithne',
   'cormac', 'cathal', 'rónán', 'tadhg', 'nuala', 'máirtín', 'mairéad', 'cian', 'conall', 'fiachra', 'tom', 'maria', 'mary', 'john', 'sarah',
-  'emma', 'jim', 'larry', 'tony', 'jacob', 'bess', 'tommy', 'joe', 'luke', 'marcus', 'kate', 'jan', 'peter', 'paul', 'anne', 'david', 'michael']);
+  'emma', 'jim', 'larry', 'tony', 'jacob', 'bess', 'tommy', 'joe', 'luke', 'marcus', 'kate', 'jan', 'peter', 'paul', 'anne', 'david', 'michael',
+  // also dictionary words, but rare ones. Names that are everyday words (saoirse, rós, fiach) are left out here, so they stay words
+  'fiadh', 'éabha', 'ruairí', 'oscar', 'brian', 'fionnán', 'odhrán', 'pilib', 'bláthnaid', 'doireann', 'ríona', 'treasa', 'aodh', 'flann',
+  'garbhán', 'marcas', 'colmán', 'caolán', 'darach', 'lonán', 'maidhc', 'peig', 'conán', 'bearach', 'cróna', 'mochta', 'síofra', 'tuathal']);
+// Irish words that BuNaMo lacks and that are spelled as in English
+const ALSO_IRISH = new Set(['euro', 'cent']);
+const known = (w) => DICT.forms.has(w) || FUNC.has(w) || ALSO_IRISH.has(w);   // the spelling is an Irish word
 const ENGLISH = new Set((/*ENGLISH*/'').split(' '));
 // =====================================================================  gzip fallback (RFC 1951/1952, after zlib's puff.c)
 function gunzip(buf) {
@@ -124,8 +137,8 @@ function inflate(d) {
 }
 async function loadDict() {
   const b64 = $('dict-data').textContent.replace(/\s+/g, '');
-  // The template (glantoir.tpl.html) has a placeholder here; build.py fills it in to make glantoir.html
-  if (!/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new Error('this copy has no dictionary built in. Open glantoir.html (made by build.py), not glantoir.tpl.html');
+  // The template (src/page.html) has a placeholder here; build.py fills it in to make dist/index.html
+  if (!/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new Error('this copy has no dictionary built in. Open dist/index.html (made by build.py), not src/page.html');
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   // Browsers with DecompressionStream unpack natively; others use the small inflater below (slower, same result)
   const text = typeof DecompressionStream === 'function'
@@ -143,12 +156,14 @@ async function loadDict() {
       continue;
     }
     const i = DICT.lemmas.push({ lemma, pos, gender }) - 1;
+    CASING.set(lemma.toLowerCase(), (CASING.get(lemma.toLowerCase()) || new Set()).add(lemma));
     add(lemma.toLowerCase(), i, 'lemma');
     if (body) for (const part of body.split(';')) {
       const [t, fs] = part.split(':');
       for (const f of fs.split(',')) add(f.toLowerCase(), i, t);
     }
   }
+  CASING.set('aoine', new Set(['Aoine']));   // BuNaMo files Friday in lower case
   DICT.ready = true;
 }
 const POSN = { n: 'noun', a: 'adjective', v: 'verb', p: 'preposition' };
@@ -226,6 +241,7 @@ function bases(w) {
 }
 function emphatic(w) {
   if (EMPH_PRON[w]) return [EMPH_PRON[w], 'emphatic pronoun'];
+  if (lemmaOnly(w)) return null;       // a word of its own: léine is a shirt, not léi + ne
   const isPron = (f) => (DICT.forms.get(f) || []).some(([, t]) => t === 'pron');
   for (const s of ['sean', 'san', 'sa', 'se', 'na', 'ne']) {
     if (w.length > s.length + 1 && w.endsWith(s) && isPron(w.slice(0, -s.length))) return [w.slice(0, -s.length), 'emphatic suffix'];
@@ -243,6 +259,8 @@ let head = [];       // display headword of each node
 let why = [];        // reason a node was merged into its parent
 let extra = new Map(); // dictionary headword not in list -> node index
 let removed = new Set(); // keys "w" the user split out of rule groups
+let ruleRoot = [];   // the group of each node when the rules are done, before the user's choices
+let verbs = new Set();   // verbs the text has in any form: glac, when it only has ghlac
 let OPT = {};
 
 function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
@@ -256,18 +274,48 @@ function attach(i, target, reason) {   // merge node i under target's group
   if (a === b) return false;
   parent[a] = b; why[i] = why[i] || reason; return true;
 }
+// Verbal nouns merge into a verb that is in the text (glacadh, with glac, ghlac or glacfaidh)
+const hasVerb = (h) => idx.has(h) || verbs.has(h);
+// A verbal adjective that isn't a headword (bunaithe) is also the genitive of the verbal noun (bunú), but is far more often used as
+// the adjective: it goes to the verb (bunaigh). Not when the text has the verbal noun itself (athrú, athraithe), nor when the
+// spelling is also its plural (cruinnithe: meetings). Returns the verb, or undefined
+function adjectiveOf(form) {
+  const a = (DICT.forms.get(form) || []).map(([i, t]) => [DICT.lemmas[i], t]);
+  if (!OPT.vn || a.some(([, t]) => t === 'lemma')) return undefined;
+  const others = a.filter(([, t]) => t !== 'va');
+  const noun = others.length && others[0][0].lemma.toLowerCase();
+  if (!noun || idx.has(noun) || !others.every(([l, t]) => l.pos === 'n' && t === 'gen' && l.lemma.toLowerCase() === noun)) return undefined;
+  const v = a.find(([l, t]) => t === 'va' && !IRREG.has(l.lemma) && (DICT.forms.get(noun) || []).some(([i, u]) => u === 'vn' && DICT.lemmas[i] === l));
+  return v && v[0].lemma.toLowerCase();
+}
+function findVerbs() {
+  verbs = new Set();
+  for (const { w } of W) {
+    const f = [w, ...bases(w).map(([b]) => b)].find((x) => DICT.forms.has(x));      // the word without its mutation
+    const a = DICT.forms.get(f) || [];
+    if (IRREG_SUPP[w]) verbs.add(IRREG_SUPP[w]);
+    if (adjectiveOf(f)) verbs.add(adjectiveOf(f));
+    // A verb form that is also a form of a noun, or the verbal noun itself, proves nothing: glanadh is 'was cleaned' or 'cleaning'
+    const unclear = a.some(([i, t]) => t === 'vn' || DICT.lemmas[i].pos !== 'v');
+    for (const [i, t] of a) {
+      const L = DICT.lemmas[i];
+      if (L.pos === 'v' && (t === 'lemma' || (t === 'fin' && !unclear))) verbs.add(L.lemma.toLowerCase());
+    }
+  }
+}
 function allowed(t, L) {
   if (t === 'lemma') return true;
   if (L.pos === 'n') return OPT.noun && ['gen', 'pl', 'plgen', 'voc'].includes(t);
   if (L.pos === 'a') return (OPT.adj && ['gen', 'pl', 'cmp'].includes(t)) || (OPT.abs && t === 'abs');
   if (L.pos === 'v') {
-    if (t === 'vn' || t === 'va') return OPT.vn && (OPT.vnall || idx.has(L.lemma.toLowerCase())) && (!IRREG.has(L.lemma) || OPT.irr);
+    if (t === 'vn' || t === 'va') return OPT.vn && (OPT.vnall || hasVerb(L.lemma.toLowerCase())) && (!IRREG.has(L.lemma) || OPT.irr);
     return IRREG.has(L.lemma) ? OPT.irr : OPT.verb;
   }
   if (L.pos === 'p') return OPT.prep;
   return false;
 }
-// Dictionary headwords this exact spelling can belong to (with allowed form types)
+// form -> headword of a rare reading to ignore: dó is 'to him', not 'burning'
+const MISLEADING = Object.assign(Object.create(null), { dó: 'dóigh' });
 // Dictionary headwords this exact spelling can belong to: lemma -> {types allowed by the options, types switched off}
 function lemmasOf(form) {
   const a = DICT.forms.get(form) || [];
@@ -275,6 +323,7 @@ function lemmasOf(form) {
   for (const [i, t] of a) {
     const L = DICT.lemmas[i];
     const k = L.lemma.toLowerCase();
+    if (MISLEADING[form] === k) continue;
     if (!res.has(k)) res.set(k, { on: new Set(), off: new Set(), pos: new Set() });
     res.get(k).pos.add(L.pos);
     res.get(k)[allowed(t, L) ? 'on' : 'off'].add(t);
@@ -305,11 +354,16 @@ const unambiguous = (h, form) => (DICT.forms.get(h) || []).every(([i, t]) => {
   const l = DICT.lemmas[i], lem = l.lemma.toLowerCase();
   return lem === h ? (t !== 'lemma' || l.pos === 'v') : (t !== 'lemma' && (lem === form || l.pos === 'a'));
 });
-// A noun reading wins over a derived adjective in -ach, -each, -úil, -mhar (aibhneacha: abhainn, not aibhneach)
-function preferNoun(targets) {
+// The present subjunctive of a verb in -igh looks like a plural in -í (tuairiscí: 'reports', or go dtuairiscí sé), but is rare
+const subjunctive = (form, h, v) => v.pos.size === 1 && v.pos.has('v') && [...v.on].every((t) => t === 'fin') && h.endsWith('igh') && h.slice(0, -3) + 'í' === form;
+// A noun reading wins over a derived adjective in -ach, -each, -úil, -mhar (aibhneacha: abhainn, not aibhneach), over a
+// subjunctive, and a plural over a word in -ach made from the same noun (siopaí: siopa, not siopach)
+function preferNoun(form, targets) {
   const noun = targets.some(([, v]) => v.pos.has('n') && ['gen', 'pl', 'plgen'].some((t) => v.on.has(t)));
   if (!noun) return targets;
-  return targets.filter(([h, v]) => !(v.pos.size === 1 && v.pos.has('a') && /(ach|each|úil|iúil|mhar)$/.test(h))
+  const plurals = targets.filter(([, v]) => v.pos.has('n') && v.on.has('pl')).map(([h]) => h);
+  return targets.filter(([h, v]) => !subjunctive(form, h, v) && !plurals.some((p) => h === p + 'ch' || h === p + 'ach' || h === p + 'each')
+    && !(v.pos.size === 1 && v.pos.has('a') && /(ach|each|úil|iúil|mhar)$/.test(h))
     && !(v.pos.size === 1 && v.pos.has('v') && [...v.on].every((t) => t === 'va') && !idx.has(h)));   // tíortha: tír, not tíor
 }
 // Several verbs: prefer the standard -igh verb for second-conjugation endings, then the shorter headword
@@ -330,7 +384,9 @@ function preferVerb(form, targets) {
 // Verbal nouns and adjectives with a common meaning of their own stay separate (roinnt 'some', gairm 'profession')
 const LEXICAL = new Set(['roinnt', 'gairm', 'cinnte', 'saoire', 'éigin', 'bheith', 'beith', 'ceannach', 'cáil', 'tuiscint', 'creideamh']);
 const selfNounOnly = (form) => (DICT.forms.get(form) || []).filter(([, t]) => t === 'lemma').every(([i]) => DICT.lemmas[i].pos === 'n');
-const selfOnlyAdj = (form) => (DICT.forms.get(form) || []).filter(([, t]) => t === 'lemma').every(([i]) => DICT.lemmas[i].pos === 'a');
+// Case forms that are also a headword of their own, but a rare one: leabhair is a plural of leabhar, spéartha of spéir, foirmlí of foirmle.
+// Any other headword stays as it is (cinnte 'sure' is not the genitive of cinneadh 'decision').
+const CASE_FORMS = new Set(['leabhair', 'spéartha', 'foirmlí']);
 // Native Irish words never begin with these clusters, so the mutation is certain even if the base word is unknown
 function certain(w) {
   if (NO_STRIP.has(w) || FUNC.has(w)) return null;
@@ -406,6 +462,7 @@ function guessLemma(w, bs) {         // [headword, reason] when exactly one head
 function analyse() {
   parent = W.map((_, i) => i); head = W.map((x) => x.w); why = W.map(() => null); extra = new Map();
   const ambiguous = [];
+  findVerbs();
   const canHead = (h) => idx.has(h) || OPT.dictonly;
   // Headwords added from the dictionary are analysed too, so chains resolve: chumadh → cumadh → cum
   for (let i = 0; i < parent.length; i++) {
@@ -425,7 +482,7 @@ function analyse() {
     }
     if (irr) {
       const [lem, t] = irr;
-      const vnOk = (t !== 'vn' && t !== 'va') || (OPT.vn && (OPT.vnall || idx.has(lem)));
+      const vnOk = (t !== 'vn' && t !== 'va') || (OPT.vn && (OPT.vnall || hasVerb(lem)));
       if (OPT.irr && vnOk && lem !== w && canHead(lem)) {
         attach(i, nodeFor(lem), [...irrRules, t === 'lemma' ? 'irregular verb ' + lem : `${TYPEN[t]} of irregular verb ${lem}`].join(' + '));
       } else if (inList) attach(i, idx.get(inList[0]), inList[1].join(' + '));   // still the same word mutated: bhí → bí
@@ -461,22 +518,30 @@ function analyse() {
         if (canHead(form)) attach(i, nodeFor(form), pre + 'dictionary form');
         continue;
       }
+      const verb = adjectiveOf(form);
+      if (verb && canHead(verb)) { attach(i, nodeFor(verb), pre + 'verbal adjective of ' + verb); continue; }
       const selfLemma = L.has(form) && L.get(form).on.has('lemma');
-      let targets = preferVerb(form, preferNoun([...L.entries()].filter(([h, v]) => h !== form && v.on.size)));
+      let targets = preferVerb(form, preferNoun(form, [...L.entries()].filter(([h, v]) => h !== form && v.on.size)));
       const listed = targets.filter(([h]) => idx.has(h));
       if (listed.length === 1) targets = listed;          // the list itself settles which word is meant
       if (targets.length === 1) {
         const [h, v] = targets[0];
         // A word that is also a headword of its own only merges as a verbal noun or adjective of an unambiguous verb
         const verbDeriv = v.on.has('vn') || v.on.has('va');
-        // …or as a noun case form when its own entry is only a (rare) adjective: leabhair is a plural of leabhar
-        const nounForm = v.pos.has('n') && ['gen', 'pl', 'plgen'].some((t) => v.on.has(t)) && selfOnlyAdj(form);
-        if (!selfLemma || nounForm || (verbDeriv && !LEXICAL.has(form) && (idx.has(h) || OPT.vnall) && (selfNounOnly(form) || unambiguous(h, form)))
+        // …or as one of the noun case forms listed above
+        const nounForm = v.pos.has('n') && ['gen', 'pl', 'plgen'].some((t) => v.on.has(t)) && CASE_FORMS.has(form);
+        if (!selfLemma || nounForm || (verbDeriv && !LEXICAL.has(form) && (hasVerb(h) || OPT.vnall) && (selfNounOnly(form) || unambiguous(h, form)))
           || (OPT.prep && v.on.has('pron') && v.pos.has('p') && !L.get(form).pos.has('n'))) {
           if (canHead(h)) attach(i, nodeFor(h), pre + label(v.on) + ' of ' + h);
         } else if (idx.has(h)) ambiguous.push([w, h, `${label(v.on)} of ${h}, but ${w} is also a ${lemmaDesc(w)} in the dictionary`]);
+      } else if (form !== w && canHead(form)) {
+        attach(i, nodeFor(form), rules.join(' + '));         // unclear or switched off, but the mutation still goes: pháirtithe → páirtithe
       } else {
-        for (const [h, v] of targets) if (idx.has(h)) ambiguous.push([w, h, `${label(v.on)} of ${h} (one of ${targets.length} dictionary words)`]);
+        // The text has none of the words it could belong to: ask about the plural readings (éisc: iasc or éasc),
+        // unless it is also a verbal adjective, which is a word to learn as it is (geallta)
+        const ask = listed.length || !OPT.dictonly || [...L.values()].some((v) => v.on.has('va') || v.off.has('va'))
+          ? listed : targets.filter(([, v]) => v.pos.has('n') && v.on.has('pl'));
+        for (const [h, v] of ask) ambiguous.push([w, h, `${label(v.on)} of ${h} (one of ${targets.length} dictionary words)`]);
       }
       continue;
     }
@@ -487,6 +552,7 @@ function analyse() {
     const c = certain(w);
     if (c && canHead(c[0])) attach(i, nodeFor(c[0]), c[1] + ' (base not in the dictionary)');
   }
+  ruleRoot = parent.map((_, i) => find(i));
   buildSuggestions(ambiguous);
 }
 
@@ -545,6 +611,9 @@ function key(w) {                     // mutations stripped, fadas folded
   if (best && !DICT.forms.has(w)) k = best[0];
   return fold(k.replace(/-/g, ''));
 }
+// A word in its own right. Two of them are different words, however alike (teach and teacht, náisiún and náisiúnta), unless the
+// dictionary itself says that one can be a form of the other (cairde: plural of cara)
+const ownWord = (w) => lemmaOnly(w) || FUNC.has(w);
 const lemmaOnly = (w) => (DICT.forms.get(w) || []).some(([, t]) => t === 'lemma');
 function buildSuggestions(ambiguous) {
   SUGG_CUT = false;
@@ -574,12 +643,10 @@ function buildSuggestions(ambiguous) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].k.length - list[i].k.length <= 5; j++) {
       if (SUGG_CUT || --budget < 0) { SUGG_CUT = true; break outer; }
       const A = list[i], B = list[j];
-      if (A.r === B.r) continue;
+      if (A.r === B.r || (ownWord(A.w) && ownWord(B.w))) continue;
       if (A.k === B.k) {
         if (Math.min(A.k.length, B.k.length) < 3) continue;
-        const fadaOnly = fold(A.w) === fold(B.w);
-        const two = lemmaOnly(A.w) && lemmaOnly(B.w);
-        push(A.w, B.w, two ? 0.85 : 1, fadaOnly ? (two ? 'fada difference, but both are dictionary words' : 'differs only by fadas') : 'same word apart from mutation');
+        push(A.w, B.w, 1, fold(A.w) === fold(B.w) ? 'differs only by fadas' : 'same word apart from mutation');
         continue;
       }
       const lab = endingLink(A.k, B.k);
@@ -592,13 +659,7 @@ function buildSuggestions(ambiguous) {
       if (jw >= OPT.th) push(A.w, B.w, jw, 'similar spelling');
     }
   }
-  SUGG = [...out.values()].map((s) => {
-    const da = DICT.forms.get(s.a), db = DICT.forms.get(s.b);
-    const bothLemmas = da && db && da.some(([, t]) => t === 'lemma') && db.some(([, t]) => t === 'lemma');
-    s.both = !!bothLemmas;
-    s.rank = s.score - (bothLemmas && s.score < 0.99 ? 0.04 : 0);
-    return s;
-  }).sort((x, y) => y.rank - x.rank || x.a.localeCompare(y.a, 'ga'));
+  SUGG = [...out.values()].sort((x, y) => y.score - x.score || x.a.localeCompare(y.a, 'ga'));
   // keep the strongest pairs when there are more than anyone would check by hand
   if (SUGG.length > MAX_PAIRS) { SUGG.length = MAX_PAIRS; SUGG_CUT = true; }
 }
@@ -615,7 +676,7 @@ function applyDecisions() {
   for (const s of SUGG) {
     const d = DEC[s.id];
     if (d && d.d === 'none') { EXCL.add(s.a); EXCL.add(s.b); continue; }
-    if (!d || d.d !== 'merge' || removed.has(s.a) || removed.has(s.b)) continue;
+    if (!d || d.d !== 'merge') continue;
     const a = nodeOfWord(s.a) ?? nodeFor(s.a), b = nodeOfWord(s.b) ?? nodeFor(s.b);
     const [from, to] = d.head === s.a ? [b, a] : [a, b];
     const rf = find(from), rt = find(to);
@@ -625,7 +686,22 @@ function applyDecisions() {
 }
 const preferred = new Set();   // spellings the user chose to keep
 function headOf(root) { return head[root]; }
-const disp = (w) => (idx.has(w) && W[idx.get(w)].name ? W[idx.get(w)].disp : w);   // names keep their capital
+// How a word is shown: names keep their capital, and headwords have the dictionary's (Gaeilge, Luan, Éireannach).
+// When the dictionary has both (Francach 'French', francach 'rat'), the text decides: always a capital, also in mid-sentence.
+function disp(w) {
+  if (idx.has(w) && W[idx.get(w)].name) return W[idx.get(w)].disp;
+  const spellings = CASING.get(w);
+  const cap = spellings && [...spellings].find((s) => /^\p{Lu}/u.test(s));
+  if (!cap) return w;
+  if (spellings.size === 1) return cap;
+  const rows = textForms(w);
+  return /ach$/.test(w) && rows.length && rows.every((r) => !r.lower) && rows.some((r) => r.mid) ? cap : w;
+}
+// The words of the text that the rules merge into headword w (or w itself), before any choices in step 2
+function textForms(w) {
+  const n = nodeOfWord(w);
+  return n == null || ruleRoot[n] == null ? [] : W.filter((_, i) => ruleRoot[i] === ruleRoot[n]);
+}
 function groupsNow(withExcluded) {
   const g = new Map();
   for (let i = 0; i < parent.length; i++) {
@@ -639,9 +715,9 @@ function groupsNow(withExcluded) {
     const inList = idx.has(h);
     const ctx = ms.map((i) => W[i] && W[i].ctx).find(Boolean) || '';
     const count = ms.reduce((a, i) => a + (W[i] ? W[i].count : 0), 0);
-    const gone = ms.some((i) => EXCL.has(head[i])) || DROPPED.has(h);
+    const byHand = ms.some((i) => EXCL.has(head[i])) || DROPPED.has(h);
     const short = !!OPT.shorthead && letters(h) <= 2;
-    return { r, h, members, inList, ctx, count, gone: gone || short, short, size: ms.filter((i) => i < W.length).length };
+    return { r, h, members, inList, ctx, count, gone: byHand || short, byHand, size: ms.filter((i) => i < W.length).length };
   }).filter((g) => g.size > 0 && (withExcluded || !g.gone));
 }
 
